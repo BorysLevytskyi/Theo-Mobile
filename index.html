@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Theo Drive test</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Theo test">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: light dark }
+  body { font: 17px/1.55 "Geist", "Segoe UI", system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 32px 20px; background: light-dark(#fdfdfc, #151517); color: light-dark(#1c1917, #f4f4f2) }
+  h1 { font-size: 30px; letter-spacing: -.03em; margin: 0 0 8px }
+  label { display: block; font-weight: 600; margin: 24px 0 6px }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 10px; border: 1px solid #8886; background: transparent; color: inherit }
+  button { font: inherit; font-weight: 500; min-height: 46px; padding: 0 18px; margin: 12px 8px 0 0; border: 0; border-radius: 12px; background: light-dark(#1c1917, #f4f4f2); color: light-dark(#fdfdfc, #111113); cursor: pointer }
+  button:disabled { opacity: .4; cursor: default }
+  ol { padding: 0; margin: 28px 0 0; list-style: none }
+  li { padding: 10px 0; border-top: 1px solid #8883 }
+  li::before { font-weight: 600; margin-right: 8px }
+  .yes::before { content: "Yes"; color: light-dark(#15803d, #86efac) }
+  .no::before { content: "No"; color: light-dark(#be123c, #fb7185) }
+  .info::before { content: "Note"; color: #888 }
+</style>
+</head>
+<body>
+<h1>Can a web page use Theo's Drive files?</h1>
+<p>Reading changes nothing. The write test makes one small file in the Theo folder and deletes it again. The sign-in stays in this tab's memory.</p>
+<p id="where"></p>
+<label for="client">Client id of the "Web application" client</label>
+<input id="client" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+<button id="read">Sign in and read</button>
+<button id="redirect">Sign in by redirect</button>
+<button id="write" disabled>Test writing</button>
+<ol id="log" aria-live="polite"></ol>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+{
+  const API = 'https://www.googleapis.com/drive/v3/files';
+  const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const FOLDER = 'application/vnd.google-apps.folder';
+  const $ = (id) => document.getElementById(id);
+  let token, top;
+
+  const say = (kind, text) => { const li = document.createElement('li'); li.className = kind; li.textContent = text; $('log').append(li) };
+  async function call(url, init = {}) {
+    const res = await fetch(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${token}` } });
+    if (!res.ok) throw new Error(`Drive answered ${res.status}: ${(await res.json().catch(() => null))?.error?.message ?? 'no reason given'}`);
+    return res;
+  }
+  async function find(q) {
+    const found = [];
+    let pageToken = '';
+    do {
+      const url = `${API}?${new URLSearchParams({ q: `${q} and trashed = false`, fields: 'nextPageToken, files(id, name, parents)', pageSize: '1000', ...(pageToken && { pageToken }) })}`;
+      const answer = await (await call(url)).json();
+      found.push(...answer.files);
+      pageToken = answer.nextPageToken ?? '';
+    } while (pageToken);
+    return found;
+  }
+  const signIn = () => new Promise((resolve, reject) => {
+    if (!window.google?.accounts?.oauth2) return reject(new Error("Google's sign-in script did not load. Is a blocker on?"));
+    google.accounts.oauth2.initTokenClient({
+      client_id: $('client').value.trim(),
+      scope: SCOPE,
+      callback: (r) => (r.error ? reject(new Error(r.error_description || r.error)) : google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE) ? resolve(r) : reject(new Error('Access to Drive was left unticked.'))),
+      error_callback: (e) => reject(new Error(e.message || e.type)),
+    }).requestAccessToken();
+  });
+
+  // Without a popup, which a Home Screen app may not be able to hear back from: leave for Google's page and come back.
+  const here = location.origin + location.pathname;
+  function leave() {
+    const state = crypto.randomUUID();
+    localStorage.setItem('drive-test-state', state);
+    location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: $('client').value.trim(), redirect_uri: here, response_type: 'token', scope: SCOPE, state })}`);
+  }
+  /** What Google sent back in the address, taken out of it at once. */
+  function returned() {
+    const p = new URLSearchParams(location.hash.slice(1));
+    if (!p.has('state')) return;
+    history.replaceState(null, '', here);
+    const asked = localStorage.getItem('drive-test-state');
+    localStorage.removeItem('drive-test-state');
+    if (p.get('state') !== asked) throw new Error('This answer is not to our own question.');
+    if (p.has('error')) throw new Error(p.get('error'));
+    if (!p.get('scope')?.split(' ').includes(SCOPE)) throw new Error('Access to Drive was left unticked.');
+    return { access_token: p.get('access_token'), expires_in: Number(p.get('expires_in')) };
+  }
+
+  async function read(r) {
+    token = r.access_token;
+    say('info', `The sign-in lasts ${Math.round(r.expires_in / 60)} minutes.`);
+    const folders = await find(`mimeType = '${FOLDER}'`);
+    top = folders.find((f) => f.name === 'Theo' && !folders.some((p) => f.parents?.includes(p.id)));
+    if (!top) return say('no', `It can't see the Theo folder. It sees ${folders.length} folders in all.`);
+    say('yes', 'It sees the Theo folder.');
+    for (const name of ['computers', 'results', 'transcripts']) {
+      const dir = folders.find((f) => f.name === name && f.parents?.includes(top.id));
+      const files = dir ? await find(`'${dir.id}' in parents`) : [];
+      say(files.length ? 'yes' : 'no', `It sees ${files.length} files in ${name}.`);
+      if (name !== 'computers' || !files.length) continue;
+      const state = await (await call(`${API}/${files[0].id}?alt=media`)).json();
+      say('yes', `It can read one: format ${state.format}, ${Object.keys(state.videos).length} videos, ${Object.keys(state.gems).length} gems.`);
+    }
+    $('write').disabled = false;
+  }
+  async function write() {
+    const json = { 'content-type': 'application/json' };
+    const { id } = await (await call(`${API}?fields=id`, { method: 'POST', headers: json, body: JSON.stringify({ name: 'phone-write-test.json', parents: [top.id] }) })).json();
+    try {
+      await call(`${UPLOAD}/${id}?uploadType=media`, { method: 'PATCH', headers: json, body: '{"test":true}' });
+      const back = await (await call(`${API}/${id}?alt=media`)).json();
+      say(back.test ? 'yes' : 'no', 'It can write a file in the Theo folder and read it back.');
+    } finally {
+      await call(`${API}/${id}`, { method: 'DELETE' });
+    }
+    say('yes', 'The test file is deleted again.');
+  }
+  const run = (button, act) => { $(button).onclick = async () => { $(button).disabled = true; try { await act() } catch (e) { say('no', e.message) } finally { $(button).disabled = false } } };
+  const begin = () => { $('log').replaceChildren(); $('write').disabled = true; if (!$('client').value.trim()) throw new Error('Paste the client id first.'); localStorage.setItem('drive-test-client', $('client').value.trim()) };
+  run('read', async () => { begin(); await read(await signIn()) });
+  run('redirect', async () => { begin(); leave() });
+  run('write', write);
+
+  $('client').value = localStorage.getItem('drive-test-client') ?? '';
+  $('where').textContent = navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'Opened from the Home Screen.' : 'Opened in a browser tab, not from the Home Screen.';
+  (async () => { const r = returned(); if (r) { say('yes', 'The redirect came back signed in.'); await read(r) } })().catch((e) => say('no', e.message));
+}
+</script>
+</body>
+</html>
