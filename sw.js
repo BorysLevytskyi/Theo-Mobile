@@ -1,4 +1,4 @@
-const VERSION = "5ccf9fbe351c";
+const VERSION = "d995fb864305";
 const FILES = {
   "assets/geist-cyrillic-ext-wght-normal-BOzIcAHo.woff2": "sha256-d4ZaX8SLD5gcpO0JIjR+yDWa7UaLRrff1Bk9ESLs3o8=",
   "assets/geist-cyrillic-wght-normal-zH2VbvRe.woff2": "sha256-QWYh8Bj6LR0A4GmwYilXNvO4bSXaypi1etyw2pMXhRM=",
@@ -7,10 +7,10 @@ const FILES = {
   "assets/geist-latin-wght-normal-vyGq5Bj8.woff2": "sha256-PiApluSNBtrsKh5wQUkCiXEH33cNYzDExZkZD6P6mDE=",
   "assets/geist-vietnamese-wght-normal-B4mEViZ6.woff2": "sha256-7sc6z/qNPUbgYBLe3G0pctorZSgwM5Ms+miaV5dehcI=",
   "assets/index-By48tiFP.css": "sha256-h2vSmiJhtW0EZKIA4XK8SKqtjw7Hqc7KryDBPXd3gHc=",
-  "assets/index-F9CwJLJL.js": "sha256-92boXnxeDta3NfalJA9ribviCGoVRhel6h54+iqe0K0=",
+  "assets/index-CU_SHa2a.js": "sha256-ctejTAK/gAUPVdFGAut5hI3P8sxuCxyE2Drlfp2QCx4=",
   "icon-180.png": "sha256-H6JWWynYVV2I6+pE/yM+b8qnNCFdNBe4z7Kc5d3wsvU=",
   "icon-512.png": "sha256-2JM4xYHLDFVmkbyEHOEgK5JzBjPDAxzC2GFvHch32f4=",
-  "index.html": "sha256-StwskwsQo+4WfMqF9inDyuBI6yUif0V1d3nIY+j0DW8=",
+  "index.html": "sha256-qxVvM7iLbf1F8iLYCTSoyY0R5mnN8uQN1mu0hog0IPU=",
   "manifest.webmanifest": "sha256-Gyu+ZD8Py/CgHGE6CEyiQ+Lb04MTXb1gtgHkNk09HrY="
 };
 /* global VERSION, FILES */
